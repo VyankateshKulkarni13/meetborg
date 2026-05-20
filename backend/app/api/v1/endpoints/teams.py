@@ -72,4 +72,8 @@ async def join_teams_session(
         await db.commit()
         raise HTTPException(status_code=500, detail=f"Failed to launch bot: {str(e)}")
 
-    return session
+    return {
+        "session_id": str(session.id),
+        "status": session.status,
+        "created_at": session.created_at
+    }

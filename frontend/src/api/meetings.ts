@@ -18,6 +18,9 @@ export interface Meeting {
     updated_at: string;
     join_attempted_at: string | null;
     join_successful: string | null;
+    transcript?: string;
+    summary?: string;
+    action_items?: string;
 }
 
 export interface MeetingCreate {

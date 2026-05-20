@@ -17,6 +17,7 @@ import { Add as AddIcon } from '@mui/icons-material';
 import MeetingForm from '../components/MeetingForm';
 import MeetingList from '../components/MeetingList';
 import { meetingsAPI, Meeting } from '../api/meetings';
+import DashboardLayout from '../components/DashboardLayout';
 
 const Meetings: React.FC = () => {
     const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -96,7 +97,7 @@ const Meetings: React.FC = () => {
     };
 
     return (
-        <Box sx={{ minHeight: '100vh', bgcolor: 'grey.50', py: 4 }}>
+        <DashboardLayout currentPage="/meetings">
             <Container maxWidth="xl">
                 {/* Header */}
                 {/* Enhanced Header Section */}
@@ -393,7 +394,7 @@ const Meetings: React.FC = () => {
                     </Alert>
                 </Snackbar>
             </Container>
-        </Box>
+        </DashboardLayout>
     );
 };
 

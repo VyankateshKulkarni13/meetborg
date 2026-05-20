@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     Card,
     CardContent,
@@ -26,9 +26,11 @@ import {
     AccessTime,
     CalendarToday,
     Timer,
+    AutoAwesome,
 } from '@mui/icons-material';
 import { Meeting } from '../api/meetings';
 import { format } from 'date-fns';
+import AISummaryDialog from './AISummaryDialog';
 
 interface MeetingListProps {
     meetings: Meeting[];
@@ -39,6 +41,7 @@ interface MeetingListProps {
 
 const MeetingList: React.FC<MeetingListProps> = ({ meetings, onJoin, onEdit, onDelete }) => {
     const theme = useTheme();
+    const [summaryMeeting, setSummaryMeeting] = useState<Meeting | null>(null);
 
     const getPlatformConfig = (platform: string) => {
         switch (platform) {
@@ -227,28 +230,47 @@ const MeetingList: React.FC<MeetingListProps> = ({ meetings, onJoin, onEdit, onD
                                         </IconButton>
                                     </Tooltip>
                                 </Box>
-                                <Button
-                                    variant="contained"
-                                    disableElevation
-                                    startIcon={<PlayArrow />}
-                                    onClick={() => onJoin(meeting)}
-                                    // disabled={!isJoinable} // Allow joining anytime for demo purposes or manual override
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 'bold',
-                                        bgcolor: isJoinable ? platformConfig.color : 'action.disabledBackground',
-                                        '&:hover': {
-                                            bgcolor: isJoinable ? alpha(platformConfig.color, 0.9) : 'action.disabledBackground',
-                                        },
-                                    }}
-                                >
-                                    {meeting.status === 'in_progress' ? 'Re-Join' : 'Join Now'}
-                                </Button>
+                                <Box sx={{ display: 'flex', gap: 1 }}>
+                                    {meeting.summary && (
+                                        <Button
+                                            variant="outlined"
+                                            size="small"
+                                            startIcon={<AutoAwesome />}
+                                            onClick={() => setSummaryMeeting(meeting)}
+                                            sx={{ color: '#9c27b0', borderColor: '#9c27b0', '&:hover': { bgcolor: '#f3e8ff' } }}
+                                        >
+                                            Insights
+                                        </Button>
+                                    )}
+                                    <Button
+                                        variant="contained"
+                                        disableElevation
+                                        startIcon={<PlayArrow />}
+                                        onClick={() => onJoin(meeting)}
+                                        // disabled={!isJoinable} // Allow joining anytime for demo purposes or manual override
+                                        sx={{
+                                            textTransform: 'none',
+                                            fontWeight: 'bold',
+                                            bgcolor: isJoinable ? platformConfig.color : 'action.disabledBackground',
+                                            '&:hover': {
+                                                bgcolor: isJoinable ? alpha(platformConfig.color, 0.9) : 'action.disabledBackground',
+                                            },
+                                        }}
+                                    >
+                                        {meeting.status === 'in_progress' ? 'Re-Join' : 'Join Now'}
+                                    </Button>
+                                </Box>
                             </CardActions>
                         </Card>
                     </Grid>
                 );
             })}
+
+            <AISummaryDialog
+                open={!!summaryMeeting}
+                meeting={summaryMeeting}
+                onClose={() => setSummaryMeeting(null)}
+            />
         </Grid>
     );
 };

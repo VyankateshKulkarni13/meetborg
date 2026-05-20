@@ -68,5 +68,10 @@ class Meeting(Base):
     recording_path = Column(String, nullable=True)  # path to screen.mkv
     audio_path = Column(String, nullable=True)       # path to audio.wav (Whisper input)
     
+    # AI Processing Results
+    transcript = Column(Text, nullable=True)
+    summary = Column(Text, nullable=True)
+    action_items = Column(Text, nullable=True)  # JSON string or plain text
+    
     def __repr__(self):
         return f"<Meeting(id={self.id}, title={self.title}, platform={self.platform}, status={self.status})>"

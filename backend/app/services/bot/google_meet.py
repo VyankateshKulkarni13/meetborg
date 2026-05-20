@@ -43,7 +43,6 @@ async def join_meeting_auto(meeting_url: str):
         context = await p.chromium.launch_persistent_context(
             str(user_data_dir),
             headless=False,
-            channel='chrome',
             args=[
                 '--disable-blink-features=AutomationControlled',
                 '--use-fake-ui-for-media-stream',

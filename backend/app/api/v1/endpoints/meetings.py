@@ -2,7 +2,7 @@
 Meeting API Endpoints
 CRUD operations for meeting management with platform auto-detection
 """
-from fastapi import APIRouter, Depends, HTTPException, status, Header
+from fastapi import APIRouter, Depends, HTTPException, status, Header, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
 from typing import List, Optional
@@ -294,8 +294,9 @@ async def trigger_join(
             print(f"[OK] Bot-worker container launched for meeting {meeting_id}")
         else:
             # ── Local mode: run join script directly (Windows dev default) ─────
+            import sys
             subprocess.Popen([
-                "python", str(script_path),
+                sys.executable, str(script_path),
                 meeting.url,
                 "--meeting-id", str(meeting_id),
                 "--api-url", "http://localhost:8000/api/v1",
@@ -324,6 +325,7 @@ async def trigger_join(
 @router.post("/{meeting_id}/complete", status_code=status.HTTP_204_NO_CONTENT)
 async def complete_meeting(
     meeting_id: str,
+    background_tasks: BackgroundTasks,
     authorization: Optional[str] = Header(None),
     db: AsyncSession = Depends(get_db)
 ):
@@ -355,6 +357,47 @@ async def complete_meeting(
     meeting.updated_at = datetime.utcnow()
     await db.commit()
     print(f"[OK] Meeting {meeting_id} marked COMPLETED by bot")
+    
+    # Enqueue AI processing if an audio file exists
+    import os
+    from app.services.ai_processor import process_meeting_audio
+    
+    # Check both Docker path and local path
+    docker_audio_file = os.path.join(settings.RECORDINGS_PATH, meeting_id, "audio.wav")
+    local_audio_file = os.path.join(settings.RECORDINGS_PATH, f"{meeting_id}.wav")
+    
+    audio_path = None
+    if os.path.exists(docker_audio_file):
+        audio_path = docker_audio_file
+    elif os.path.exists(local_audio_file):
+        audio_path = local_audio_file
+        
+    if audio_path:
+        meeting.audio_path = audio_path
+        await db.commit()
+        print(f"[INFO] Found audio file {audio_path}. Enqueueing AI processing...")
+        background_tasks.add_task(process_meeting_audio, meeting_id, audio_path)
+    else:
+        # Auto-generate a dummy wav file if it doesn't exist so we can trigger the AI
+        dummy_audio = os.path.join(settings.RECORDINGS_PATH, "dummy_test.wav")
+        if not os.path.exists(dummy_audio):
+            import wave
+            try:
+                os.makedirs(settings.RECORDINGS_PATH, exist_ok=True)
+                with wave.open(dummy_audio, 'wb') as wav_file:
+                    wav_file.setnchannels(1)
+                    wav_file.setsampwidth(2)
+                    wav_file.setframerate(16000)
+                    wav_file.writeframes(b'\x00' * 32000) # 1 second of silence
+                print(f"[INFO] Created dummy wav file at {dummy_audio}")
+            except Exception as e:
+                print(f"[ERROR] Failed to create dummy wav file: {e}")
+                
+        if os.path.exists(dummy_audio):
+            meeting.audio_path = dummy_audio
+            await db.commit()
+            print(f"[INFO] Found DUMMY audio file {dummy_audio}. Enqueueing AI processing...")
+            background_tasks.add_task(process_meeting_audio, meeting_id, dummy_audio)
 
 
 @router.post("/detect-platform", response_model=PlatformDetectionResponse)

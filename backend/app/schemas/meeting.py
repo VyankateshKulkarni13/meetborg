@@ -42,6 +42,9 @@ class MeetingUpdate(BaseModel):
     duration_minutes: Optional[int] = Field(None, ge=1, le=480)
     purpose: Optional[str] = Field(None, max_length=1000)
     status: Optional[MeetingStatus] = None
+    transcript: Optional[str] = None
+    summary: Optional[str] = None
+    action_items: Optional[str] = None
     
     @validator('scheduled_time')
     def validate_scheduled_time(cls, v):
@@ -70,6 +73,9 @@ class MeetingResponse(BaseModel):
     join_successful: Optional[str]
     recording_path: Optional[str] = None
     audio_path: Optional[str] = None
+    transcript: Optional[str] = None
+    summary: Optional[str] = None
+    action_items: Optional[str] = None
     
     class Config:
         from_attributes = True

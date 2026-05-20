@@ -29,7 +29,6 @@ async def join_teams_meeting(meeting_url: str, meeting_id: str = None,
         context = await p.chromium.launch_persistent_context(
             str(user_data_dir),
             headless=False,
-            channel='chrome',
             args=docker_args + [
                 '--disable-blink-features=AutomationControlled',
                 '--use-fake-ui-for-media-stream',

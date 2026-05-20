@@ -13,7 +13,7 @@ from app.db.session import engine
 from app.db.base import Base
 from app.services.scheduler import scheduler
 # Import models so Base.metadata registers all tables BEFORE create_all runs
-from app.models import User, Platform, Meeting  # noqa: F401
+from app.models import User, Platform, Meeting, Project, PhaseUpdate, MeetingProjectLink  # noqa: F401
 
 
 
@@ -24,27 +24,27 @@ async def lifespan(app: FastAPI):
     Handles startup and shutdown logic
     """
     # Startup
-    print("🚀 Starting AI Meeting Automation System...")
-    print(f"📝 Environment: {settings.ENVIRONMENT}")
-    print(f"🔧 Debug Mode: {settings.DEBUG}")
+    print("Starting AI Meeting Automation System...")
+    print(f"Environment: {settings.ENVIRONMENT}")
+    print(f"Debug Mode: {settings.DEBUG}")
     
     # Create database tables if they don't exist
     # In production, use Alembic migrations instead
     if settings.ENVIRONMENT == "development":
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
-        print("✅ Database tables created")
+        print("Database tables created")
     
     # Start scheduler
     scheduler.start()
-    print("⏰ Auto-join scheduler started")
+    print("Auto-join scheduler started")
     
     yield
     
     # Shutdown
-    print("🛑 Shutting down AI Meeting Automation System...")
+    print("Shutting down AI Meeting Automation System...")
     scheduler.stop()
-    print("zzz Scheduler stopped")
+    print("Scheduler stopped")
 
 
 # Create FastAPI application
@@ -60,7 +60,7 @@ app = FastAPI(
 # CORS middleware for frontend communication
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[settings.FRONTEND_URL, "http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
