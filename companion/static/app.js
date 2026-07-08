@@ -7,7 +7,6 @@ const timerText = document.getElementById('timerText');
 
 const authCard = document.getElementById('authCard');
 const meetingCard = document.getElementById('meetingCard');
-const feedbackCard = document.getElementById('feedbackCard');
 
 const authBtn = document.getElementById('authBtn');
 const authSwitchText = document.getElementById('authSwitchText');
@@ -16,9 +15,9 @@ const passwordInput = document.getElementById('passwordInput');
 const authTitle = document.getElementById('authTitle');
 const loggedInUser = document.getElementById('loggedInUser');
 const logoutBtn = document.getElementById('logoutBtn');
-const resetBtn = document.getElementById('resetBtn');
 
 let timerInterval;
+let statusPollInterval;
 let secondsElapsed = 0;
 let isLoginMode = true;
 
@@ -59,11 +58,9 @@ function showMeetingCard(username) {
     document.getElementById('topNavUser').classList.remove('hidden');
     document.getElementById('dashboardView').classList.remove('hidden');
     
-    // Reset dashboard state
-    meetingCard.classList.remove('hidden');
-    feedbackCard.classList.add('hidden');
-    
-    loggedInUser.textContent = `Logged in as: ${username}`;
+    // Set username — handle both raw string and object
+    const name = (typeof username === 'object' && username !== null) ? (username.username || '?') : (username || '?');
+    loggedInUser.textContent = `👤 ${name}`;
 }
 
 authSwitchText.addEventListener('click', () => {
@@ -80,45 +77,92 @@ authSwitchText.addEventListener('click', () => {
 });
 
 // ── AUTH LOGIC ───────────────────────────────────────────────────────────
+const authError = document.getElementById('authError');
+
+function showAuthError(msg) {
+    if (authError) {
+        authError.style.background = 'rgba(255, 59, 48, 0.1)';
+        authError.style.color = '#ff3b30';
+        authError.style.borderColor = 'rgba(255, 59, 48, 0.2)';
+        authError.textContent = msg;
+        authError.style.display = 'block';
+    }
+}
+
+function showAuthSuccess(msg) {
+    if (authError) {
+        authError.style.background = 'rgba(52, 199, 89, 0.1)';
+        authError.style.color = '#34c759';
+        authError.style.borderColor = 'rgba(52, 199, 89, 0.2)';
+        authError.textContent = msg;
+        authError.style.display = 'block';
+    }
+}
+
 authBtn.addEventListener('click', async () => {
+    if (authError) authError.style.display = 'none';
     const username = usernameInput.value.trim();
     const password = passwordInput.value.trim();
     
     if (!username || !password) {
-        alert("Please enter both username and password");
+        showAuthError('Please enter both username and password');
         return;
     }
 
     authBtn.disabled = true;
-    authBtn.textContent = isLoginMode ? 'Logging in...' : 'Registering...';
+    authBtn.textContent = 'Processing...';
 
-    const endpoint = isLoginMode ? '/api/login' : '/api/register';
-    
     try {
-        const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password })
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok) {
-            // Success! 
-            usernameInput.value = '';
-            passwordInput.value = '';
-            checkAuthStatus(); // Reloads auth state and shows meeting card
-        } else {
-            let errorMsg = 'Authentication failed';
-            if (Array.isArray(data.detail)) {
-                errorMsg = data.detail.map(e => e.msg).join(', ');
-            } else if (data.detail) {
-                errorMsg = data.detail;
+        if (isLoginMode) {
+            // ── LOGIN ──────────────────────────────────────────────
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await response.json();
+
+            if (response.ok) {
+                showAuthSuccess(`✓ Welcome back, ${username}!`);
+                usernameInput.value = '';
+                passwordInput.value = '';
+                // Directly go to dashboard — we know login succeeded
+                setTimeout(() => showMeetingCard(username), 800);
+            } else {
+                const errorMsg = Array.isArray(data.detail)
+                    ? data.detail.map(e => e.msg).join(', ')
+                    : (data.detail || 'Incorrect username or password');
+                showAuthError(errorMsg);
             }
-            alert(errorMsg);
+
+        } else {
+            // ── REGISTER ───────────────────────────────────────────
+            const response = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await response.json();
+
+            if (response.ok) {
+                // Registration success → switch to login mode with a success message
+                isLoginMode = true;
+                authTitle.textContent = 'Login';
+                authBtn.textContent = 'Login';
+                authSwitchText.innerHTML = `Don't have an account? <span style="color: var(--primary);">Register</span>`;
+                usernameInput.value = username; // Pre-fill the username
+                passwordInput.value = '';
+                passwordInput.focus();
+                showAuthSuccess(`✓ Account created! Please login with your password.`);
+            } else {
+                const errorMsg = Array.isArray(data.detail)
+                    ? data.detail.map(e => e.msg).join(', ')
+                    : (data.detail || 'Registration failed');
+                showAuthError(errorMsg);
+            }
         }
     } catch (error) {
-        alert('Network error: ' + error.message);
+        showAuthError('Network error: ' + error.message);
     } finally {
         authBtn.disabled = false;
         authBtn.textContent = isLoginMode ? 'Login' : 'Create Account';
@@ -153,8 +197,15 @@ function stopTimer() {
     timerText.classList.add('hidden');
 }
 
-let statusPollInterval;
-let isRecordingState = false;
+// -- PROGRESS TRACKER STATE --
+let currentMeetingId = null;
+let backendPollInterval = null;
+
+function setProgressStep(stepId, state) {
+    const el = document.getElementById(stepId);
+    if (!el) return;
+    el.className = `step ${state}`; // state: pending, active, completed, error
+}
 
 startBtn.addEventListener('click', async () => {
     let url = meetingUrlInput.value.trim();
@@ -169,6 +220,11 @@ startBtn.addEventListener('click', async () => {
     startBtn.disabled = true;
     startBtn.textContent = 'Opening browser...';
 
+    // Show tracker
+    document.getElementById('statusIndicator').classList.add('hidden');
+    document.getElementById('progressTracker').classList.remove('hidden');
+    setProgressStep('stepJoining', 'active');
+    
     // Open the browser tab directly from the UI
     window.open(url, '_blank');
 
@@ -183,14 +239,15 @@ startBtn.addEventListener('click', async () => {
             startBtn.classList.add('hidden');
             stopBtn.classList.remove('hidden');
             meetingUrlInput.disabled = true;
-            statusText.textContent = 'Waiting for you to enter meeting...';
             startStatusPolling();
         } else {
             const data = await response.json();
             alert(data.detail || 'Failed to start');
+            setProgressStep('stepJoining', 'error');
         }
     } catch (error) {
         alert('Network error: ' + error.message);
+        setProgressStep('stepJoining', 'error');
     }
     startBtn.disabled = false;
     startBtn.textContent = 'Join Meeting (Auto-Record)';
@@ -200,10 +257,12 @@ stopBtn.addEventListener('click', async () => {
     stopBtn.disabled = true;
     stopBtn.textContent = 'Stopping...';
     try {
-        await fetch('/api/stop', { method: 'POST' });
-        handleRecordingStopped(true);
+        const res = await fetch('/api/stop', { method: 'POST' });
+        const data = await res.json();
+        handleRecordingStopped(res.ok, data);
     } catch (error) {
         alert('Network error: ' + error.message);
+        handleRecordingStopped(false, null);
     }
     stopBtn.disabled = false;
     stopBtn.textContent = 'Stop Meeting';
@@ -218,47 +277,73 @@ function startStatusPolling() {
             
             if (data.is_recording && !isRecordingState) {
                 isRecordingState = true;
-                statusIndicator.classList.add('recording');
-                statusText.textContent = 'Recording meeting...';
+                setProgressStep('stepJoining', 'completed');
+                setProgressStep('stepRecording', 'active');
                 startTimer();
             } else if (!data.is_recording && isRecordingState) {
-                // Auto-stop occurred
-                handleRecordingStopped(true);
+                // Auto-stop occurred, but since the local api/status just says recording stopped,
+                // we must manually trigger the stop request to do the upload locally in app.js
+                // WAIT: content script hits /api/internal/stop to do upload.
+                // So the upload might already be happening in the background!
+                // To avoid double-upload, we just fetch recordings to get the newest meeting id,
+                // or we shouldn't rely on auto-stop for uploading in app.js if internal_stop did it.
+                // Actually, if internal_stop did it, we just tell the user to wait.
+                // But wait, we need the meeting_id.
+                // Let's just stop polling and show 'Upload Started'
+                stopStatusPolling();
+                stopTimer();
+                isRecordingState = false;
+                setProgressStep('stepRecording', 'completed');
+                setProgressStep('stepUploading', 'active');
+                
+                // Fetch latest recordings to find the meeting_id if internal script uploaded it
+                setTimeout(pollForMeetingId, 2000);
             }
         } catch (e) {}
     }, 1000);
+}
+
+async function pollForMeetingId() {
+    try {
+        const res = await fetch('/api/recordings');
+        if (res.ok) {
+            const data = await res.json();
+            if (data.meetings && data.meetings.length > 0) {
+                // Get the newest meeting
+                const newest = data.meetings[0];
+                currentMeetingId = newest.id;
+                
+                openMeetingDetails(currentMeetingId, newest.title, newest.platform);
+                return;
+            }
+        }
+    } catch (e) {}
+    // If not found, try again in 2s
+    setTimeout(pollForMeetingId, 2000);
 }
 
 function stopStatusPolling() {
     if (statusPollInterval) clearInterval(statusPollInterval);
 }
 
-function handleRecordingStopped(success) {
+function handleRecordingStopped(success, responseData) {
     stopStatusPolling();
     stopTimer();
     isRecordingState = false;
-    statusIndicator.classList.remove('recording');
     
-    meetingCard.classList.add('hidden');
-    feedbackCard.classList.remove('hidden');
+    setProgressStep('stepRecording', 'completed');
     
-    if (success) {
-        document.getElementById('feedbackTitle').textContent = 'Upload Successful';
-        document.getElementById('feedbackMessage').textContent = 'Meeting ended. Audio has been securely saved under your account.';
-        document.querySelector('.feedback-icon').className = 'feedback-icon success';
-        document.querySelector('.feedback-icon').textContent = '✓';
+    if (success && responseData && responseData.backend_response) {
+        currentMeetingId = responseData.backend_response.meeting_id;
+        openMeetingDetails(currentMeetingId);
     } else {
-        document.getElementById('feedbackTitle').textContent = 'Upload Failed';
-        document.getElementById('feedbackMessage').textContent = 'An error occurred during upload.';
-        document.querySelector('.feedback-icon').className = 'feedback-icon error';
-        document.querySelector('.feedback-icon').textContent = '✕';
+        alert("Upload failed or no audio captured.");
     }
 }
 
-resetBtn.addEventListener('click', () => {
-    checkAuthStatus();
-    statusText.textContent = 'Ready for meetings';
-});
+
+
+
 
 
 // -- SIDEBAR NAVIGATION ---------------------------------------------------
@@ -314,6 +399,9 @@ async function loadRecordings() {
                     </div>
                     <div class="recording-actions">
                         ${statusHtml}
+                        <button class="btn-icon" onclick="openMeetingDetails('${m.id}', '${m.title || 'Meeting Recording'}', '${d} at ${t} &bull; ${m.platform}')" title="View Details" style="background: rgba(79, 70, 229, 0.1); color: var(--primary);">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        </button>
                         <button class="btn-icon" onclick="deleteRecording('${m.id}')" title="Delete Recording">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                         </button>
@@ -397,5 +485,141 @@ document.getElementById("saveSettingsBtn").addEventListener("click", async () =>
     
     saveBtn.disabled = false;
     saveBtn.textContent = "Save Settings";
+});
+
+// -- MEETING DETAILS LOGIC ------------------------------------------------
+const meetingDetailsView = document.getElementById("meetingDetailsView");
+const backToRecordingsBtn = document.getElementById("backToRecordingsBtn");
+const insightsTabsContainer = document.getElementById("insightsTabsContainer");
+const progressTracker = document.getElementById("progressTracker");
+
+backToRecordingsBtn.addEventListener("click", () => {
+    hideAllViews();
+    document.getElementById("recordingsView").classList.remove("hidden");
+    if (backendPollInterval) clearInterval(backendPollInterval);
+});
+
+async function openMeetingDetails(meetingId, title = "Meeting Recording", datePlatform = "") {
+    hideAllViews();
+    authCard.classList.add('hidden');
+    meetingDetailsView.classList.remove("hidden");
+    
+    document.getElementById("detailsTitle").textContent = title;
+    document.getElementById("detailsDate").textContent = datePlatform;
+    
+    // Reset view state
+    progressTracker.classList.remove("hidden");
+    insightsTabsContainer.classList.add("hidden");
+    ['stepJoining', 'stepRecording', 'stepUploading', 'stepProcessing', 'stepCompleted'].forEach(id => {
+        document.getElementById(id).className = 'step pending';
+    });
+    
+    // Initially assume uploading/processing until we check status
+    setProgressStep('stepJoining', 'completed');
+    setProgressStep('stepRecording', 'completed');
+    setProgressStep('stepUploading', 'completed');
+    setProgressStep('stepProcessing', 'active');
+    
+    checkMeetingDetailsStatus(meetingId);
+}
+
+async function checkMeetingDetailsStatus(meetingId) {
+    if (backendPollInterval) clearInterval(backendPollInterval);
+    
+    const fetchStatus = async () => {
+        try {
+            const res = await fetch(`/api/meetings/${meetingId}/status`);
+            if (res.ok) {
+                const data = await res.json();
+                
+                if (data.processing_status === 'completed') {
+                    if (backendPollInterval) clearInterval(backendPollInterval);
+                    progressTracker.classList.add("hidden");
+                    insightsTabsContainer.classList.remove("hidden");
+                    loadInsightsTabs(meetingId);
+                } else if (data.processing_status === 'failed') {
+                    if (backendPollInterval) clearInterval(backendPollInterval);
+                    setProgressStep('stepProcessing', 'error');
+                } else {
+                    // Still processing
+                    setProgressStep('stepProcessing', 'active');
+                }
+            }
+        } catch(e) {}
+    };
+    
+    await fetchStatus();
+    backendPollInterval = setInterval(fetchStatus, 3000);
+}
+
+async function loadInsightsTabs(meetingId) {
+    document.getElementById("insightsSummary").innerHTML = "Loading summary...";
+    document.getElementById("insightsActionItems").innerHTML = "Loading action items...";
+    document.getElementById("insightsDecisions").innerHTML = "Loading decisions...";
+    document.getElementById("insightsTranscript").innerHTML = "Loading transcript...";
+
+    try {
+        const res = await fetch(`/api/meetings/${meetingId}/insights`);
+        if (res.ok) {
+            const data = await res.json();
+            
+            // Summary
+            if (data.summary) {
+                document.getElementById("insightsSummary").innerHTML = data.summary.executive_summary || data.summary.summary_text || "No summary available.";
+            } else {
+                document.getElementById("insightsSummary").innerHTML = "No summary available.";
+            }
+            
+            // Action Items
+            if (data.action_items && data.action_items.length > 0) {
+                document.getElementById("insightsActionItems").innerHTML = 
+                    `<ul style="padding-left: 20px;">` + data.action_items.map(item => `
+                        <li style="margin-bottom: 12px;">
+                            <strong>${item.assignee || 'Unassigned'}:</strong> ${item.description}
+                            <div style="font-size: 0.8rem; color: var(--text-muted);">Due: ${item.due_date || 'None'}</div>
+                        </li>
+                    `).join('') + `</ul>`;
+            } else {
+                document.getElementById("insightsActionItems").innerHTML = "No action items identified.";
+            }
+            
+            // Decisions
+            if (data.decisions && data.decisions.length > 0) {
+                document.getElementById("insightsDecisions").innerHTML = 
+                    `<ul style="padding-left: 20px;">` + data.decisions.map(item => `
+                        <li style="margin-bottom: 8px;">${item.description}</li>
+                    `).join('') + `</ul>`;
+            } else {
+                document.getElementById("insightsDecisions").innerHTML = "No key decisions identified.";
+            }
+            
+            // Transcript
+            if (data.transcript && data.transcript.length > 0) {
+                document.getElementById("insightsTranscript").innerHTML = data.transcript.map(t => 
+                    `[${t.start_seconds}s] <strong>${t.speaker_name || t.speaker_label || 'Speaker'}:</strong> ${t.original_text}`
+                ).join('<br><br>');
+            } else {
+                document.getElementById("insightsTranscript").innerHTML = "No transcript available.";
+            }
+            
+        }
+    } catch (e) {
+        document.getElementById("insightsSummary").innerHTML = `Error loading insights: ${e.message}`;
+    }
+}
+
+// Tab Switching Logic
+document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+        const targetTab = e.target.getAttribute("data-tab");
+        
+        // Update buttons
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        e.target.classList.add("active");
+        
+        // Update panes
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+        document.getElementById(`tab-${targetTab}`).classList.add("active");
+    });
 });
 

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.models.meeting import Meeting
+from app.models.meeting import Meeting, ProcessingStatus
 from app.models.knowledge_base import (
     TranscriptSegment,
     MeetingSummary,
@@ -26,7 +26,7 @@ from app.models.knowledge_base import (
 logger = logging.getLogger(__name__)
 
 GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta"
-GEMINI_MODEL = "gemini-2.0-flash"
+GEMINI_MODEL = "gemini-2.5-flash"
 
 EXTRACTION_PROMPT = """
 You are an expert meeting analyst. Analyze this meeting audio and extract structured information.
@@ -126,7 +126,7 @@ IMPORTANT:
 
 async def upload_audio_to_gemini(audio_path: str, api_key: str) -> Optional[str]:
     """Upload audio file to Gemini File API and return file URI."""
-    upload_url = f"{GEMINI_API_URL}/upload/v1beta/files?key={api_key}"
+    upload_url = f"https://generativelanguage.googleapis.com/upload/v1beta/files?key={api_key}"
 
     file_size = os.path.getsize(audio_path)
     logger.info(f"[GEMINI] Uploading audio: {audio_path} ({file_size / 1024 / 1024:.1f} MB)")
@@ -353,12 +353,12 @@ async def process_meeting(db: AsyncSession, meeting_id: str) -> bool:
         audio_path = os.path.join(settings.RECORDINGS_PATH, meeting_id, "audio.wav")
         if not os.path.exists(audio_path):
             logger.error(f"[GEMINI] Audio file not found: {audio_path}")
-            meeting.processing_status = "failed"
+            meeting.processing_status = ProcessingStatus.FAILED
             await db.commit()
             return False
 
     # Mark as processing
-    meeting.processing_status = "processing"
+    meeting.processing_status = ProcessingStatus.PROCESSING_GEMINI
     await db.commit()
 
     logger.info(f"[GEMINI] Processing meeting {meeting_id}: {audio_path}")
@@ -366,14 +366,14 @@ async def process_meeting(db: AsyncSession, meeting_id: str) -> bool:
     # Step 1: Upload audio
     file_uri = await upload_audio_to_gemini(audio_path, api_key)
     if not file_uri:
-        meeting.processing_status = "failed"
+        meeting.processing_status = ProcessingStatus.FAILED
         await db.commit()
         return False
 
     # Step 2: Extract structured data
     data = await extract_meeting_data(file_uri, api_key)
     if not data:
-        meeting.processing_status = "failed"
+        meeting.processing_status = ProcessingStatus.FAILED
         await db.commit()
         return False
 
@@ -382,10 +382,10 @@ async def process_meeting(db: AsyncSession, meeting_id: str) -> bool:
 
     # Update meeting status
     if success:
-        meeting.processing_status = "completed"
+        meeting.processing_status = ProcessingStatus.COMPLETED
         meeting.processed_at = datetime.utcnow()
     else:
-        meeting.processing_status = "failed"
+        meeting.processing_status = ProcessingStatus.FAILED
 
     await db.commit()
     return success

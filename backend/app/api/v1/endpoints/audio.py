@@ -1,24 +1,37 @@
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from pathlib import Path
 import shutil
 import uuid
+import asyncio
 from datetime import datetime
+import logging
 
 from app.models.user import User
-from app.models.meeting import Meeting, PlatformType, MeetingStatus
+from app.models.meeting import Meeting, PlatformType, MeetingStatus, ProcessingStatus
 from app.core.security import get_current_active_user
-from app.db.session import get_db
+from app.db.session import get_db, AsyncSessionLocal
+from app.services.gemini_processor import process_meeting
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # Directory where backend stores uploaded recordings
 RECORDINGS_DIR = Path("recordings")
 RECORDINGS_DIR.mkdir(exist_ok=True)
 
+async def trigger_gemini_processing(meeting_id: str):
+    """Background task wrapper that manages its own db session."""
+    logger.info(f"Background task starting for meeting {meeting_id}")
+    async with AsyncSessionLocal() as session:
+        # We need to wait a tiny bit to ensure the commit from the route has finished
+        await asyncio.sleep(1) 
+        await process_meeting(session, meeting_id)
+
 @router.post("/upload")
 async def upload_audio(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     meeting_id: str = Form(None),
     current_user: User = Depends(get_current_active_user),
@@ -27,6 +40,7 @@ async def upload_audio(
     """
     Receives bilateral audio recording (.wav) from the companion app.
     Saves it securely inside a user-specific folder and updates the Meeting DB.
+    Triggers Gemini background processing automatically.
     """
     if not file.filename.endswith(".wav"):
         raise HTTPException(status_code=400, detail="Only .wav files are supported")
@@ -53,7 +67,8 @@ async def upload_audio(
         platform=PlatformType.GOOGLE_MEET,
         status=MeetingStatus.COMPLETED,
         user_id=current_user.id,
-        audio_path=str(save_path)
+        audio_path=str(save_path),
+        processing_status=ProcessingStatus.UPLOADING # Transitioning to processing soon
     )
     db.add(new_meeting)
     await db.commit()
@@ -61,7 +76,8 @@ async def upload_audio(
 
     print(f"✅ Received audio from User {current_user.username} for meeting {safe_meeting_id}")
     
-    # TODO: In the future, trigger Whisper transcription background task here
+    # Trigger Whisper transcription background task
+    background_tasks.add_task(trigger_gemini_processing, str(new_meeting.id))
 
     return {
         "status": "success",
@@ -70,4 +86,5 @@ async def upload_audio(
         "filename": save_path.name,
         "owner": current_user.username
     }
+
 

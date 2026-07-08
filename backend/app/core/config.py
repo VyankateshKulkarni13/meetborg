@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # OpenAI
     OPENAI_API_KEY: Optional[str] = None
     
+    # Gemini
+    GEMINI_API_KEY: Optional[str] = None
+    
     # Hugging Face
     HUGGINGFACE_TOKEN: Optional[str] = None
     

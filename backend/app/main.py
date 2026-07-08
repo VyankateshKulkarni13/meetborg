@@ -28,14 +28,10 @@ async def lifespan(app: FastAPI):
     print(f"📝 Environment: {settings.ENVIRONMENT}")
     print(f"🔧 Debug Mode: {settings.DEBUG}")
     
-    # Create database tables if they don't exist
-    # In production, use Alembic migrations instead
-    if settings.ENVIRONMENT == "development":
-        async with engine.begin() as conn:
-            # TODO: Remove drop_all after schema is stable
-            await conn.run_sync(Base.metadata.drop_all)
-            await conn.run_sync(Base.metadata.create_all)
-        print("✅ Database tables recreated (drop_all + create_all)")
+    # Create database tables if they don't exist (safe, won't wipe data)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    print("✅ Database tables ready")
     
     # Start scheduler
     scheduler.start()

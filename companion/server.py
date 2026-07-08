@@ -301,6 +301,38 @@ async def get_recordings():
         raise HTTPException(status_code=503, detail=f"Cannot fetch recordings: {e}")
 
 
+@app.get("/api/meetings/{meeting_id}/status")
+async def get_meeting_backend_status(meeting_id: str):
+    token = _require_token()
+    try:
+        resp = requests.get(
+            f"{BACKEND_URL}/meetings/{meeting_id}/status",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10
+        )
+        if resp.status_code == 200:
+            return resp.json()
+        raise HTTPException(status_code=resp.status_code, detail=resp.text)
+    except requests.exceptions.RequestException as e:
+        raise HTTPException(status_code=503, detail=f"Cannot fetch meeting status: {e}")
+
+
+@app.get("/api/meetings/{meeting_id}/insights")
+async def get_meeting_insights(meeting_id: str):
+    token = _require_token()
+    try:
+        resp = requests.get(
+            f"{BACKEND_URL}/meetings/{meeting_id}/insights",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10
+        )
+        if resp.status_code == 200:
+            return resp.json()
+        raise HTTPException(status_code=resp.status_code, detail=resp.text)
+    except requests.exceptions.RequestException as e:
+        raise HTTPException(status_code=503, detail=f"Cannot fetch meeting insights: {e}")
+
+
 @app.delete("/api/recordings/{meeting_id}")
 async def delete_recording(meeting_id: str):
     token = _require_token()

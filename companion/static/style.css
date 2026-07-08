@@ -285,6 +285,64 @@ main {
     100% { transform: scale(0.95); opacity: 1; }
 }
 
+/* Progress Tracker */
+.progress-tracker {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(0,0,0,0.05);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+}
+.step {
+    display: flex;
+    align-items: center;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    transition: all 0.3s ease;
+}
+.step span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.05);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    margin-right: 12px;
+    border: 2px solid transparent;
+}
+.step.active {
+    color: var(--primary);
+    font-weight: 600;
+}
+.step.active span {
+    background: rgba(79, 70, 229, 0.1);
+    color: var(--primary);
+    border-color: var(--primary);
+    animation: pulse 1.5s infinite;
+}
+.step.completed {
+    color: var(--success);
+}
+.step.completed span {
+    background: var(--success);
+    color: white;
+}
+.step.error {
+    color: var(--danger);
+}
+.step.error span {
+    background: var(--danger);
+    color: white;
+}
+
 /* Buttons */
 .action-buttons {
     display: flex;
@@ -472,3 +530,47 @@ main {
     border-radius: 12px;
     border: 1px dashed rgba(0,0,0,0.1);
 }
+
+/* Tabs UI */
+.tabs-nav {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid rgba(0,0,0,0.1);
+    margin-bottom: 24px;
+}
+.tab-btn {
+    padding: 12px 24px;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    color: var(--text-muted);
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.tab-btn:hover {
+    color: var(--primary);
+    background: rgba(79, 70, 229, 0.05);
+    border-radius: 8px 8px 0 0;
+}
+.tab-btn.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+}
+.tab-content-container {
+    background: rgba(255, 255, 255, 0.5);
+    border: 1px solid rgba(0,0,0,0.05);
+    border-radius: 12px;
+    padding: 24px;
+    min-height: 200px;
+}
+.tab-pane {
+    display: none;
+    animation: fadeIn 0.3s ease;
+}
+.tab-pane.active {
+    display: block;
+}
+
+/* Modal styling is no longer needed but kept clean */

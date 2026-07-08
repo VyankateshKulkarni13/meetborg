@@ -30,6 +30,16 @@ class MeetingStatus(str, enum.Enum):
     FAILED = "failed"
 
 
+class ProcessingStatus(str, enum.Enum):
+    """Granular state of post-meeting intelligence extraction"""
+    PENDING = "pending"
+    RECORDING = "recording"
+    UPLOADING = "uploading"
+    PROCESSING_GEMINI = "processing_gemini"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
 class Meeting(Base):
     """Meeting model with URL, platform detection, and scheduling"""
     
@@ -68,5 +78,9 @@ class Meeting(Base):
     recording_path = Column(String, nullable=True)  # path to screen.mkv
     audio_path = Column(String, nullable=True)       # path to audio.wav (Whisper input)
     
+    # Processing state
+    processing_status = Column(SQLEnum(ProcessingStatus), default=ProcessingStatus.PENDING)
+    processed_at = Column(DateTime, nullable=True)
+    
     def __repr__(self):
-        return f"<Meeting(id={self.id}, title={self.title}, platform={self.platform}, status={self.status})>"
+        return f"<Meeting(id={self.id}, title={self.title}, platform={self.platform}, status={self.status}, processing_status={self.processing_status})>"

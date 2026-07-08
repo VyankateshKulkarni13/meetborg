@@ -8,7 +8,7 @@ import sqlalchemy as sa
 
 # revision identifiers
 revision = '003'
-down_revision = '002'
+down_revision = '002_add_meetings'
 branch_labels = None
 depends_on = None
 

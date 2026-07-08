@@ -44,6 +44,7 @@
                 <!-- AUTH CARD (Login / Register) -->
                 <div class="card auth-card hidden" id="authCard">
                     <h3 id="authTitle" style="margin-bottom: 1rem; text-align: center;">Login</h3>
+                    <div id="authError" style="display: none; background: rgba(255, 59, 48, 0.1); color: #ff3b30; border-radius: 8px; padding: 12px; margin-bottom: 1rem; font-size: 0.9rem; text-align: center; border: 1px solid rgba(255, 59, 48, 0.2);"></div>
                     
                     <div class="input-group">
                         <label for="usernameInput">Username</label>
@@ -82,15 +83,56 @@
                         <div class="action-buttons" style="margin-top: 1.5rem;">
                             <button id="startBtn" class="btn btn-primary" style="width: 100%;">Join Meeting (Auto-Record)</button>
                             <button id="stopBtn" class="btn btn-danger hidden" style="width: 100%;">Stop Meeting</button>
+                            <button id="viewInsightsBtn" class="btn btn-success hidden" style="width: 100%;">View Insights</button>
                         </div>
                     </div>
-                    
-                    <!-- FEEDBACK CARD -->
-                    <div class="card feedback-card hidden" id="feedbackCard" style="margin-top: 2rem;">
-                        <div class="feedback-icon success">✓</div>
-                        <h3 id="feedbackTitle">Upload Successful</h3>
-                        <p id="feedbackMessage">Your meeting audio has been securely sent to the cloud backend.</p>
-                        <button id="resetBtn" class="btn btn-secondary mt-4">Dismiss</button>
+                </div>
+
+                <!-- MEETING DETAILS VIEW (New) -->
+                <div class="view-container hidden" id="meetingDetailsView">
+                    <div class="card full-width" style="padding: 40px; min-height: 500px;">
+                        
+                        <div style="display: flex; align-items: center; margin-bottom: 24px;">
+                            <button id="backToRecordingsBtn" class="btn btn-secondary btn-sm" style="margin-right: 16px;">&larr; Back</button>
+                            <div style="flex-grow: 1;">
+                                <h2 id="detailsTitle" style="margin: 0; font-size: 1.5rem; font-weight: 700; color: var(--text-main);">Meeting Details</h2>
+                                <p id="detailsDate" style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.9rem;">...</p>
+                            </div>
+                        </div>
+
+                        <!-- PROGRESS TRACKER -->
+                        <div class="progress-tracker hidden" id="progressTracker" style="margin-bottom: 2rem;">
+                            <div class="step pending" id="stepJoining"><span>1</span> Joining Meeting...</div>
+                            <div class="step pending" id="stepRecording"><span>2</span> Recording Active</div>
+                            <div class="step pending" id="stepUploading"><span>3</span> Uploading Audio</div>
+                            <div class="step pending" id="stepProcessing"><span>4</span> Gemini Processing Insights</div>
+                            <div class="step pending" id="stepCompleted"><span>5</span> Completed & Ready</div>
+                        </div>
+
+                        <!-- INSIGHTS TABS -->
+                        <div id="insightsTabsContainer" class="hidden">
+                            <div class="tabs-nav">
+                                <button class="tab-btn active" data-tab="summary">Summary</button>
+                                <button class="tab-btn" data-tab="actionItems">Action Items</button>
+                                <button class="tab-btn" data-tab="decisions">Decisions</button>
+                                <button class="tab-btn" data-tab="transcript">Transcript</button>
+                            </div>
+                            <div class="tab-content-container">
+                                <div class="tab-pane active" id="tab-summary">
+                                    <div class="markdown-body" id="insightsSummary">Loading summary...</div>
+                                </div>
+                                <div class="tab-pane" id="tab-actionItems">
+                                    <div class="markdown-body" id="insightsActionItems">Loading action items...</div>
+                                </div>
+                                <div class="tab-pane" id="tab-decisions">
+                                    <div class="markdown-body" id="insightsDecisions">Loading decisions...</div>
+                                </div>
+                                <div class="tab-pane" id="tab-transcript">
+                                    <div class="markdown-body" id="insightsTranscript" style="white-space: pre-wrap; font-family: monospace; font-size: 0.9em; max-height: 400px; overflow-y: auto; background: rgba(0,0,0,0.2); padding: 16px; border-radius: 8px;">Loading transcript...</div>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
 
@@ -110,34 +152,27 @@
                 <!-- SETTINGS VIEW -->
                 <div class="view-container hidden" id="settingsView">
                     <div class="card full-width">
-                        <h3 style="margin-bottom: 1rem;">Audio Devices</h3>
-                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem;">Select exactly which devices MeetBorg should capture.</p>
+                        <h3>Audio Settings</h3>
+                        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px;">Configure which devices the companion app uses for recording.</p>
                         
                         <div class="input-group">
-                            <label for="speakerSelect">Speaker (Loopback)</label>
-                            <select id="speakerSelect" class="form-select">
-                                <option>Loading...</option>
-                            </select>
+                            <label for="speakerSelect">Speaker / System Audio (Loopback)</label>
+                            <select id="speakerSelect" class="form-select"></select>
                         </div>
                         
                         <div class="input-group">
                             <label for="micSelect">Microphone</label>
-                            <select id="micSelect" class="form-select">
-                                <option>Loading...</option>
-                            </select>
+                            <select id="micSelect" class="form-select"></select>
                         </div>
                         
-                        <div class="action-buttons" style="margin-top: 1.5rem;">
-                            <button id="saveSettingsBtn" class="btn btn-primary">Save Settings</button>
-                        </div>
-                        <div id="settingsFeedback" style="color: var(--success); font-size: 0.85rem; margin-top: 0.5rem; display: none;">Settings saved successfully.</div>
+                        <button id="saveSettingsBtn" class="btn btn-primary mt-4">Save Settings</button>
+                        <p id="settingsFeedback" style="color: var(--success); display: none; margin-top: 12px;">Settings saved successfully!</p>
                     </div>
                 </div>
 
             </div>
         </main>
     </div>
-
     <script src="/static/app.js"></script>
 </body>
 </html>

@@ -9,8 +9,17 @@ from typing import List, Optional
 from datetime import datetime
 
 from app.db.session import get_db
-from app.models.meeting import Meeting, MeetingStatus
+from app.models.meeting import Meeting, MeetingStatus, ProcessingStatus
 from app.models.user import User
+from app.models.knowledge_base import (
+    TranscriptSegment,
+    MeetingSummary,
+    MeetingDecision,
+    MeetingActionItem,
+    MeetingRequirement,
+    MeetingTopic,
+    MeetingParticipant
+)
 from app.schemas.meeting import (
     MeetingCreate,
     MeetingUpdate,
@@ -378,3 +387,98 @@ async def detect_platform(url: str):
         is_valid=is_valid,
         message=f"Detected: {platform_detector.get_platform_name(platform)}" if is_valid else "Could not detect platform"
     )
+
+@router.get("/{meeting_id}/status")
+async def get_meeting_status(
+    meeting_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get the current processing status of a meeting."""
+    result = await db.execute(select(Meeting).where(Meeting.id == meeting_id))
+    meeting = result.scalar_one_or_none()
+    
+    if not meeting:
+        raise HTTPException(status_code=404, detail="Meeting not found")
+        
+    return {
+        "status": meeting.status.value if meeting.status else "unknown",
+        "processing_status": meeting.processing_status.value if meeting.processing_status else "pending",
+        "processed_at": meeting.processed_at
+    }
+
+
+@router.get("/{meeting_id}/insights")
+async def get_meeting_insights(
+    meeting_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Fetch extracted knowledge base items for the dashboard."""
+    # Summary
+    summary_result = await db.execute(select(MeetingSummary).where(MeetingSummary.meeting_id == meeting_id))
+    summary = summary_result.scalar_one_or_none()
+    
+    # Decisions
+    decisions_result = await db.execute(select(MeetingDecision).where(MeetingDecision.meeting_id == meeting_id))
+    decisions = decisions_result.scalars().all()
+    
+    # Action Items
+    action_items_result = await db.execute(select(MeetingActionItem).where(MeetingActionItem.meeting_id == meeting_id))
+    action_items = action_items_result.scalars().all()
+    
+    # Requirements
+    requirements_result = await db.execute(select(MeetingRequirement).where(MeetingRequirement.meeting_id == meeting_id))
+    requirements = requirements_result.scalars().all()
+    
+    # Transcript
+    transcript_result = await db.execute(
+        select(TranscriptSegment)
+        .where(TranscriptSegment.meeting_id == meeting_id)
+        .order_by(TranscriptSegment.start_seconds.asc())
+    )
+    transcript = transcript_result.scalars().all()
+    
+    return {
+        "summary": summary,
+        "decisions": decisions,
+        "action_items": action_items,
+        "requirements": requirements,
+        "transcript": transcript
+    }
+
+
+@router.get("/{meeting_id}/transcript")
+async def get_meeting_transcript(
+    meeting_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Fetch the diarized transcript segments."""
+    result = await db.execute(
+        select(TranscriptSegment)
+        .where(TranscriptSegment.meeting_id == meeting_id)
+        .order_by(TranscriptSegment.start_seconds.asc())
+    )
+    segments = result.scalars().all()
+    return {"segments": segments}
+
+
+@router.put("/action_items/{action_item_id}")
+async def update_action_item_status(
+    action_item_id: int,
+    status: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update action item status (e.g. check it off)."""
+    result = await db.execute(select(MeetingActionItem).where(MeetingActionItem.id == action_item_id))
+    action_item = result.scalar_one_or_none()
+    
+    if not action_item:
+        raise HTTPException(status_code=404, detail="Action item not found")
+        
+    action_item.status = status
+    await db.commit()
+    
+    return {"status": "success", "action_item": action_item}
