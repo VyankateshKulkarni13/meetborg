@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.png
+*.html
+*.log
+.env
+recordings/
+chrome_user_data/
+.mypy_cache/

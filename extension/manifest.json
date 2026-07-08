@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "MeetBorg Recorder",
+  "version": "1.0.0",
+  "description": "Captures bilateral Google Meet audio (your mic + others) and saves it as a file.",
+
+  "permissions": [
+    "tabCapture",
+    "activeTab",
+    "tabs",
+    "offscreen",
+    "scripting"
+  ],
+
+  "host_permissions": [
+    "https://meet.google.com/*"
+  ],
+
+  "background": {
+    "service_worker": "background.js"
+  },
+
+  "action": {
+    "default_popup": "popup.html"
+  },
+
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

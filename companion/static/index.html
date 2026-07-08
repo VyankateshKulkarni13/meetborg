@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Meeter - Companion</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="background-effects">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+    </div>
+    
+    <nav class="top-navbar">
+        <div class="logo">
+            <div class="logo-icon"></div>
+            <h1>AI Meeter</h1>
+        </div>
+        <div class="user-profile hidden" id="topNavUser">
+            <span id="loggedInUser">Logged in as: ...</span>
+            <button id="logoutBtn" class="btn btn-secondary btn-sm">Logout</button>
+        </div>
+    </nav>
+    
+    <div class="app-container">
+
+        <main>
+            <!-- SIDEBAR -->
+            <aside class="sidebar hidden" id="sidebar">
+                <nav>
+                    <ul class="nav-links">
+                        <li class="active" data-view="dashboardView"><i class="icon">🏠</i> Dashboard</li>
+                        <li data-view="recordingsView"><i class="icon">🎙️</i> Cloud Recordings</li>
+                        <li data-view="settingsView"><i class="icon">⚙️</i> Settings</li>
+                    </ul>
+                </nav>
+            </aside>
+
+            <!-- MAIN CONTENT AREA -->
+            <div class="content-area">
+
+                <!-- AUTH CARD (Login / Register) -->
+                <div class="card auth-card hidden" id="authCard">
+                    <h3 id="authTitle" style="margin-bottom: 1rem; text-align: center;">Login</h3>
+                    
+                    <div class="input-group">
+                        <label for="usernameInput">Username</label>
+                        <input type="text" id="usernameInput" placeholder="Enter username">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="passwordInput">Password</label>
+                        <input type="password" id="passwordInput" placeholder="Enter password">
+                    </div>
+                    
+                    <div class="action-buttons" style="margin-top: 1.5rem;">
+                        <button id="authBtn" class="btn btn-primary">Login</button>
+                    </div>
+                    
+                    <p id="authSwitchText" style="margin-top: 1rem; text-align: center; font-size: 0.85rem; color: var(--text-muted); cursor: pointer;">
+                        Don't have an account? <span style="color: var(--primary);">Register</span>
+                    </p>
+                </div>
+
+                <!-- DASHBOARD VIEW -->
+                <div class="view-container hidden" id="dashboardView">
+                    <div class="card meeting-card" id="meetingCard">
+
+                        <div class="input-group">
+                            <label for="meetingUrl">Google Meet URL</label>
+                            <input type="text" id="meetingUrl" placeholder="https://meet.google.com/xxx-xxxx-xxx" autocomplete="off">
+                        </div>
+
+                        <div class="status-indicator" id="statusIndicator">
+                            <div class="status-dot"></div>
+                            <span id="statusText">Ready to start</span>
+                            <span id="timerText" class="hidden">00:00</span>
+                        </div>
+
+                        <div class="action-buttons" style="margin-top: 1.5rem;">
+                            <button id="startBtn" class="btn btn-primary" style="width: 100%;">Join Meeting (Auto-Record)</button>
+                            <button id="stopBtn" class="btn btn-danger hidden" style="width: 100%;">Stop Meeting</button>
+                        </div>
+                    </div>
+                    
+                    <!-- FEEDBACK CARD -->
+                    <div class="card feedback-card hidden" id="feedbackCard" style="margin-top: 2rem;">
+                        <div class="feedback-icon success">✓</div>
+                        <h3 id="feedbackTitle">Upload Successful</h3>
+                        <p id="feedbackMessage">Your meeting audio has been securely sent to the cloud backend.</p>
+                        <button id="resetBtn" class="btn btn-secondary mt-4">Dismiss</button>
+                    </div>
+                </div>
+
+                <!-- RECORDINGS VIEW -->
+                <div class="view-container hidden" id="recordingsView">
+                    <div class="card full-width" style="padding: 40px;">
+                        <h3 style="margin-bottom: 0.5rem; font-size: 1.6rem; font-weight: 800; color: var(--text-main);">Cloud Recordings</h3>
+                        <p style="color: var(--text-muted); font-size: 1rem; margin-bottom: 2rem;">Access and manage your securely stored meetings.</p>
+                        
+                        <div class="recordings-grid" id="recordingsList">
+                            <!-- Populated by JS -->
+                            <div class="empty-state">Loading recordings...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SETTINGS VIEW -->
+                <div class="view-container hidden" id="settingsView">
+                    <div class="card full-width">
+                        <h3 style="margin-bottom: 1rem;">Audio Devices</h3>
+                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem;">Select exactly which devices MeetBorg should capture.</p>
+                        
+                        <div class="input-group">
+                            <label for="speakerSelect">Speaker (Loopback)</label>
+                            <select id="speakerSelect" class="form-select">
+                                <option>Loading...</option>
+                            </select>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label for="micSelect">Microphone</label>
+                            <select id="micSelect" class="form-select">
+                                <option>Loading...</option>
+                            </select>
+                        </div>
+                        
+                        <div class="action-buttons" style="margin-top: 1.5rem;">
+                            <button id="saveSettingsBtn" class="btn btn-primary">Save Settings</button>
+                        </div>
+                        <div id="settingsFeedback" style="color: var(--success); font-size: 0.85rem; margin-top: 0.5rem; display: none;">Settings saved successfully.</div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
