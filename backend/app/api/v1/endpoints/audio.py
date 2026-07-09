@@ -38,12 +38,12 @@ async def upload_audio(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Receives bilateral audio recording (.wav) from the companion app.
+    Receives bilateral audio recording (.wav or .ogg) from the companion app.
     Saves it securely inside a user-specific folder and updates the Meeting DB.
     Triggers Gemini background processing automatically.
     """
-    if not file.filename.endswith(".wav"):
-        raise HTTPException(status_code=400, detail="Only .wav files are supported")
+    if not (file.filename.endswith(".wav") or file.filename.endswith(".ogg")):
+        raise HTTPException(status_code=400, detail="Only .wav or .ogg files are supported")
 
     # Create a user-specific folder for privacy
     user_folder = RECORDINGS_DIR / str(current_user.id)

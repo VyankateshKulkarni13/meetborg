@@ -1,5 +1,6 @@
 const startBtn = document.getElementById('startBtn');
 const stopBtn = document.getElementById('stopBtn');
+const trackLiveBtn = document.getElementById('trackLiveBtn');
 const meetingUrlInput = document.getElementById('meetingUrl');
 const statusIndicator = document.getElementById('statusIndicator');
 const statusText = document.getElementById('statusText');
@@ -238,6 +239,7 @@ startBtn.addEventListener('click', async () => {
         if (response.ok) {
             startBtn.classList.add('hidden');
             stopBtn.classList.remove('hidden');
+            trackLiveBtn.classList.remove('hidden');
             meetingUrlInput.disabled = true;
             startStatusPolling();
         } else {
@@ -251,6 +253,15 @@ startBtn.addEventListener('click', async () => {
     }
     startBtn.disabled = false;
     startBtn.textContent = 'Join Meeting (Auto-Record)';
+});
+
+trackLiveBtn.addEventListener('click', () => {
+    hideAllViews();
+    document.getElementById("meetingDetailsView").classList.remove("hidden");
+    document.getElementById("detailsTitle").textContent = "Live Meeting Session";
+    document.getElementById("detailsDate").textContent = "Tracking in real-time...";
+    document.getElementById("progressTracker").classList.remove("hidden");
+    document.getElementById("insightsTabsContainer").classList.add("hidden");
 });
 
 stopBtn.addEventListener('click', async () => {
@@ -277,6 +288,10 @@ function startStatusPolling() {
             
             if (data.is_recording && !isRecordingState) {
                 isRecordingState = true;
+                startBtn.classList.add('hidden');
+                stopBtn.classList.remove('hidden');
+                trackLiveBtn.classList.remove('hidden');
+                meetingUrlInput.disabled = true;
                 setProgressStep('stepJoining', 'completed');
                 setProgressStep('stepRecording', 'active');
                 startTimer();
@@ -313,7 +328,7 @@ async function pollForMeetingId() {
                 const newest = data.meetings[0];
                 currentMeetingId = newest.id;
                 
-                openMeetingDetails(currentMeetingId, newest.title, newest.platform);
+                openMeetingDetails(currentMeetingId, newest.title, newest.platform, newest.processing_status);
                 return;
             }
         }
@@ -330,12 +345,13 @@ function handleRecordingStopped(success, responseData) {
     stopStatusPolling();
     stopTimer();
     isRecordingState = false;
+    trackLiveBtn.classList.add('hidden');
     
     setProgressStep('stepRecording', 'completed');
     
     if (success && responseData && responseData.backend_response) {
         currentMeetingId = responseData.backend_response.meeting_id;
-        openMeetingDetails(currentMeetingId);
+        openMeetingDetails(currentMeetingId, "Meeting Recording", "", "processing");
     } else {
         alert("Upload failed or no audio captured.");
     }
@@ -399,7 +415,7 @@ async function loadRecordings() {
                     </div>
                     <div class="recording-actions">
                         ${statusHtml}
-                        <button class="btn-icon" onclick="openMeetingDetails('${m.id}', '${m.title || 'Meeting Recording'}', '${d} at ${t} &bull; ${m.platform}')" title="View Details" style="background: rgba(79, 70, 229, 0.1); color: var(--primary);">
+                        <button class="btn-icon" onclick="openMeetingDetails('${m.id}', '${m.title || 'Meeting Recording'}', '${d} at ${t} &bull; ${m.platform}', '${m.processing_status}')" title="View Details" style="background: rgba(79, 70, 229, 0.1); color: var(--primary);">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         </button>
                         <button class="btn-icon" onclick="deleteRecording('${m.id}')" title="Delete Recording">
@@ -499,7 +515,7 @@ backToRecordingsBtn.addEventListener("click", () => {
     if (backendPollInterval) clearInterval(backendPollInterval);
 });
 
-async function openMeetingDetails(meetingId, title = "Meeting Recording", datePlatform = "") {
+async function openMeetingDetails(meetingId, title = "Meeting Recording", datePlatform = "", processingStatus = "") {
     hideAllViews();
     authCard.classList.add('hidden');
     meetingDetailsView.classList.remove("hidden");
@@ -507,20 +523,26 @@ async function openMeetingDetails(meetingId, title = "Meeting Recording", datePl
     document.getElementById("detailsTitle").textContent = title;
     document.getElementById("detailsDate").textContent = datePlatform;
     
-    // Reset view state
-    progressTracker.classList.remove("hidden");
-    insightsTabsContainer.classList.add("hidden");
-    ['stepJoining', 'stepRecording', 'stepUploading', 'stepProcessing', 'stepCompleted'].forEach(id => {
-        document.getElementById(id).className = 'step pending';
-    });
-    
-    // Initially assume uploading/processing until we check status
-    setProgressStep('stepJoining', 'completed');
-    setProgressStep('stepRecording', 'completed');
-    setProgressStep('stepUploading', 'completed');
-    setProgressStep('stepProcessing', 'active');
-    
-    checkMeetingDetailsStatus(meetingId);
+    if (processingStatus === 'completed') {
+        progressTracker.classList.add("hidden");
+        insightsTabsContainer.classList.remove("hidden");
+        loadInsightsTabs(meetingId);
+    } else {
+        // Reset view state
+        progressTracker.classList.remove("hidden");
+        insightsTabsContainer.classList.add("hidden");
+        ['stepJoining', 'stepRecording', 'stepUploading', 'stepProcessing', 'stepCompleted'].forEach(id => {
+            document.getElementById(id).className = 'step pending';
+        });
+        
+        // Initially assume uploading/processing until we check status
+        setProgressStep('stepJoining', 'completed');
+        setProgressStep('stepRecording', 'completed');
+        setProgressStep('stepUploading', 'completed');
+        setProgressStep('stepProcessing', 'active');
+        
+        checkMeetingDetailsStatus(meetingId);
+    }
 }
 
 async function checkMeetingDetailsStatus(meetingId) {

@@ -231,26 +231,28 @@ async def stop_meeting():
 
 
 async def _do_stop():
-    """Shared stop logic — stops engine, uploads, deletes local file."""
-    wav_path = audio_engine.stop_recording()
+    """Shared stop logic - stops engine, uploads, deletes local file."""
+    audio_path = audio_engine.stop_recording()
 
-    if not wav_path or not Path(wav_path).exists():
+    if not audio_path or not Path(audio_path).exists():
         # Recording may have already been stopped or was too short
         return {"status": "warning", "message": "No audio was captured or recording already stopped."}
 
     token = _read_token()
     if not token:
-        # Can't upload — keep the file locally so it isn't lost
-        return {"status": "warning", "message": f"Not logged in. Audio saved locally at {wav_path}. Log in and retry."}
+        # Can't upload - keep the file locally so it isn't lost
+        return {"status": "warning", "message": f"Not logged in. Audio saved locally at {audio_path}. Log in and retry."}
 
     try:
-        print(f"[Companion] Uploading {wav_path} to backend...")
+        print(f"[Companion] Uploading {audio_path} to backend...")
         headers = {"Authorization": f"Bearer {token}"}
+        
+        mime_type = "audio/ogg" if str(audio_path).endswith(".ogg") else "audio/wav"
 
-        with open(wav_path, "rb") as f:
+        with open(audio_path, "rb") as f:
             resp = requests.post(
                 f"{BACKEND_URL}/audio/upload",
-                files={"file": (Path(wav_path).name, f, "audio/wav")},
+                files={"file": (Path(audio_path).name, f, mime_type)},
                 headers=headers,
                 timeout=120
             )

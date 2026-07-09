@@ -4,10 +4,12 @@ import wave
 import threading
 import datetime
 from pathlib import Path
+import soundfile as sf
+import traceback
 
 class AudioEngine:
     def __init__(self, output_dir=None):
-        self.sample_rate = 44100
+        self.sample_rate = 16000
         self.channels = 1
         self.chunk_frames = 4096
         self.output_dir = output_dir or (Path.home() / ".meetborg" / "recordings")
@@ -95,30 +97,43 @@ class AudioEngine:
 
     def _save_and_mix(self) -> str:
         with self._lock:
-            loopback_arr = np.concatenate(self._loopback_data, axis=0) if self._loopback_data else np.array([])
-            mic_arr = np.concatenate(self._mic_data, axis=0) if self._mic_data else np.array([])
+            loopback_arr = np.concatenate(self._loopback_data, axis=0) if self._loopback_data else np.empty((0, self.channels))
+            mic_arr = np.concatenate(self._mic_data, axis=0) if self._mic_data else np.empty((0, self.channels))
 
-        min_len = min(len(loopback_arr), len(mic_arr))
-        if min_len == 0:
+        if len(loopback_arr) == 0 and len(mic_arr) == 0:
             return None
 
-        loopback_arr = loopback_arr[:min_len]
-        mic_arr = mic_arr[:min_len]
+        # Pad the shorter array with zeros so we don't lose audio if one stream crashes early
+        max_len = max(len(loopback_arr), len(mic_arr))
+        if len(loopback_arr) < max_len:
+            loopback_arr = np.pad(loopback_arr, ((0, max_len - len(loopback_arr)), (0,0)), mode='constant')
+        if len(mic_arr) < max_len:
+            mic_arr = np.pad(mic_arr, ((0, max_len - len(mic_arr)), (0,0)), mode='constant')
 
         mixed = (loopback_arr + mic_arr) / 2.0
         peak = np.max(np.abs(mixed))
         if peak > 0:
             mixed = mixed / peak * 0.9
-
-        pcm = (mixed * 32767).astype(np.int16)
         
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = self.output_dir / f"meetborg_ui_{timestamp}.wav"
+        filename = self.output_dir / f"meetborg_ui_{timestamp}.ogg"
 
-        with wave.open(str(filename), 'wb') as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(self.sample_rate)
-            wf.writeframes(pcm.tobytes())
+        try:
+            # Write to OGG format using soundfile (automatically compresses)
+            sf.write(str(filename), mixed, self.sample_rate, format='OGG')
+            print(f"[AudioEngine] Successfully saved and compressed audio to {filename}")
+        except Exception as e:
+            print(f"[AudioEngine] ERROR: Failed to save compressed audio.")
+            print(traceback.format_exc())
+            
+            # Fallback to uncompressed WAV if OGG compression fails
+            print(f"[AudioEngine] Falling back to uncompressed WAV format...")
+            filename = self.output_dir / f"meetborg_ui_{timestamp}.wav"
+            pcm = (mixed * 32767).astype(np.int16)
+            with wave.open(str(filename), 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(self.sample_rate)
+                wf.writeframes(pcm.tobytes())
 
         return str(filename)

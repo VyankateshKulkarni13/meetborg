@@ -132,3 +132,14 @@ setInterval(() => {
     }
   }
 }, 500);
+
+// Also handle the case where the user simply closes the tab or navigates away while live
+window.addEventListener("beforeunload", () => {
+  if (isLive) {
+    isLive = false;
+    console.log("[MeetBorg] Tab closing while [LIVE] - notifying Companion App to stop recording");
+    // Use navigator.sendBeacon or fetch keepalive if possible, or just standard sendMessage 
+    // Since background.js handles the API call, we can just message it.
+    chrome.runtime.sendMessage({ action: "API_STOP" });
+  }
+});

@@ -177,7 +177,7 @@ async def upload_audio_to_gemini(audio_path: str, api_key: str) -> Optional[str]
         return file_uri
 
 
-async def extract_meeting_data(file_uri: str, api_key: str) -> Optional[dict]:
+async def extract_meeting_data(file_uri: str, api_key: str, mime_type: str = "audio/wav") -> Optional[dict]:
     """Send uploaded audio to Gemini for structured extraction."""
     generate_url = f"{GEMINI_API_URL}/models/{GEMINI_MODEL}:generateContent?key={api_key}"
 
@@ -185,7 +185,7 @@ async def extract_meeting_data(file_uri: str, api_key: str) -> Optional[dict]:
         "contents": [
             {
                 "parts": [
-                    {"file_data": {"mime_type": "audio/wav", "file_uri": file_uri}},
+                    {"file_data": {"mime_type": mime_type, "file_uri": file_uri}},
                     {"text": EXTRACTION_PROMPT},
                 ]
             }
@@ -350,12 +350,17 @@ async def process_meeting(db: AsyncSession, meeting_id: str) -> bool:
     # Find audio file
     audio_path = meeting.audio_path
     if not audio_path or not os.path.exists(audio_path):
-        audio_path = os.path.join(settings.RECORDINGS_PATH, meeting_id, "audio.wav")
+        audio_path = os.path.join(settings.RECORDINGS_PATH, meeting_id, "audio.ogg")
         if not os.path.exists(audio_path):
-            logger.error(f"[GEMINI] Audio file not found: {audio_path}")
-            meeting.processing_status = ProcessingStatus.FAILED
-            await db.commit()
-            return False
+            audio_path = os.path.join(settings.RECORDINGS_PATH, meeting_id, "audio.wav")
+            if not os.path.exists(audio_path):
+                logger.error(f"[GEMINI] Audio file not found: {audio_path}")
+                meeting.processing_status = ProcessingStatus.FAILED
+                await db.commit()
+                return False
+
+    ext = os.path.splitext(audio_path)[1].lower()
+    mime_type = "audio/ogg" if ext == ".ogg" else "audio/wav"
 
     # Mark as processing
     meeting.processing_status = ProcessingStatus.PROCESSING_GEMINI
@@ -371,7 +376,7 @@ async def process_meeting(db: AsyncSession, meeting_id: str) -> bool:
         return False
 
     # Step 2: Extract structured data
-    data = await extract_meeting_data(file_uri, api_key)
+    data = await extract_meeting_data(file_uri, api_key, mime_type=mime_type)
     if not data:
         meeting.processing_status = ProcessingStatus.FAILED
         await db.commit()
